@@ -1,0 +1,21 @@
+{
+  "name": "POLYNOTES",
+  "short_name": "POLYNOTES",
+  "description": "Application de prise de notes et de gestion de campagne pour JDR.",
+  "start_url": "index.html",
+  "display": "standalone",
+  "background_color": "#f4ecd8",
+  "theme_color": "#e8dcbf",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "type": "image/png",
+      "sizes": "192x192"
+    },
+    {
+      "src": "icon-512.png",
+      "type": "image/png",
+      "sizes": "512x512"
+    }
+  ]
+}

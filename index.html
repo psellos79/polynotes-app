@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>POLYNOTES - Itération 6.0</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="manifest" href="manifest.json">
+</head>
+<body>
+
+    <div class="overlay" id="overlay" onclick="toggleMenu()"></div>
+
+    <div class="sidebar" id="sidebar">
+        <div>
+            <h3>Paramètres</h3>
+            <button onclick="toggleMenu()">✕ Enlever</button>
+        </div>
+        <hr style="opacity:0.3; margin:8px 0;">
+        
+        <h4 style="font-size:12px;">📁 Classeurs</h4>
+        <div class="scroll-section" id="classeursList"></div>
+        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:4px;">
+            <button onclick="promptCreateClasseur()" style="font-size:11px;">+ Créer</button>
+            <button onclick="document.getElementById('importFile').click()" style="font-size:11px;">📥 Importer</button>
+        </div>
+
+        <h4 style="font-size:12px; margin-top:10px;">⚙️ Modèles (Templates)</h4>
+        <div class="scroll-section" id="templatesList"></div>
+        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:4px;">
+            <button onclick="openTemplateEditor()" style="font-size:11px;">+ Créer</button>
+            <button onclick="exportTemplates()" style="font-size:11px;">📤 Exporter</button>
+        </div>
+
+        <h4 style="font-size:12px; margin-top:10px;">💾 Sauvegarde Totale</h4>
+        <button onclick="exportAllData()" style="width:100%; font-size:11px;">Exporter Toute l'App</button>
+        <input type="file" id="importFile" accept=".json,application/json,text/plain" style="display:none;" onchange="importData(event)">
+
+        <div style="margin-top:auto; border-top:1px solid var(--border-color); padding-top:8px;">
+            <select id="themeSelect" onchange="changeTheme(this.value)">
+                <option value="medieval">📜 Style Parchemin</option>
+                <option value="futuriste">🌐 Style Cyberpunk</option>
+                <option value="contemporain">🎴 Contemporain Fantastique</option>
+            </select>
+        </div>
+    </div>
+
+    <header id="mainAppHeader">
+        <button onclick="toggleMenu()">☰ Menu</button>
+        <h2 id="currentWorkspaceTitle" style="font-size:16px;">Aucun Classeur</h2>
+        <button id="modeBtn" onclick="switchMode()" style="display:none;">Mode : Édition</button>
+    </header>
+
+    <main id="mainWorkspace">
+        <div class="empty-state" id="noClasseurState">
+            <p>Créez, modifiez ou ouvrez un classeur depuis le menu latéral pour démarrer.</p>
+        </div>
+
+        <div id="classeurContentArea" style="display:none; flex:1; flex-direction:column;">
+            <div class="tabs">
+                <div class="tab active" onclick="switchTab(event, 'tabNotes')">📖 Wiki Scénario</div>
+                <div class="tab" onclick="switchTab(event, 'tabIndex')">🃏 Cartes / Fiches</div>
+                <div class="tab" onclick="switchTab(event, 'tabConfig')">⚙️ Actions Classeur</div>
+            </div>
+
+            <div id="tabNotes" class="tab-content active">
+                <div class="editor-container">
+                    <div class="toolbar" id="textToolbar" style="display:none;">
+                        <button onclick="insertFormat('**', '**')"><b>B</b></button>
+                        <button onclick="insertFormat('*', '*')"><i>I</i></button>
+                        <button onclick="insertFormat('<u>', '</u>')"><u>U</u></button>
+                        <button onclick="insertCustomLink()">🔗 Lien Hypertexte</button>
+                    </div>
+                    <textarea id="notesEditor" class="text-editor" style="display:none;" oninput="saveCurrentNotes()"></textarea>
+                    <div id="wikiView" class="wiki-view"></div>
+                </div>
+            </div>
+
+            <div id="tabIndex" class="tab-content">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:5px; margin-bottom:10px;">
+                    <input type="text" id="searchBar" placeholder="Filtrer par Tag..." oninput="renderCardsIndex()">
+                    <button onclick="openCardForm()">+ Nouvelle Fiche</button>
+                </div>
+                <div class="cards-grid" id="cardsGrid"></div>
+            </div>
+
+            <div id="tabConfig" class="tab-content">
+                <div style="display:flex; flex-direction:column; gap:10px;">
+                    <button onclick="exportClasseurData()">📤 Exporter ce classeur (JSON)</button>
+                    <button onclick="printWorkspaceText()">📄 Enregistrer le Wiki (Texte brut)</button>
+                    <button onclick="window.print()">🖨️ Imprimer / Sauvegarder en PDF</button>
+                    <hr style="opacity:0.2;">
+                    <button onclick="promptRenameClasseur()" style="background:var(--accent-color); color:white;">✏️ Renommer ce classeur</button>
+                    <button onclick="deleteActiveClasseur()" style="background:#d32f2f; color:#fff; border-color:#d32f2f;">🗑️ Supprimer ce classeur</button>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <div class="fullscreen-view" id="templateManagerView">
+        <header>
+            <button onclick="closeTemplateEditor()">✕ Annuler</button>
+            <h2>Éditeur de Modèle</h2>
+            <button onclick="saveTemplate()">Enregistrer</button>
+        </header>
+        <div class="form-body">
+            <div class="form-group">
+                <label>Nom du Template :</label>
+                <input type="text" id="tplName" placeholder="Ex: Fiche PNJ, Lieu, Événement...">
+            </div>
+            <div class="form-group">
+                <label>Agencement des bulles :</label>
+                <div id="tplFieldsBuilder" style="display:flex; flex-direction:column; gap:6px;"></div>
+                <div class="bubble-inserter-grid">
+                    <button onclick="addTemplateFieldRow('', 'text')">+ Texte Court</button>
+                    <button onclick="addTemplateFieldRow('', 'textarea')">+ Texte Long</button>
+                    <button onclick="addTemplateFieldRow('', 'table', {rows:2, cols:2, prefilled:[['',''],['','']]})">+ Tableau</button>
+                    <button onclick="addTemplateFieldRow('', 'checkboxes', {count:4, prefix:'Case'})">+ Cases</button>
+                    <button onclick="addTemplateFieldRow('', 'bulletlist')">+ Liste Puces</button>
+                    <button onclick="addTemplateFieldRow('', 'counter', {max:20})">+ Compteur</button>
+                    <button onclick="addTemplateFieldRow('', 'select', {options:'Option 1, Option 2'})">+ Déroulant</button>
+                    <button onclick="addTemplateFieldRow('', 'dice', {formula:'1d20', label:'', mapping:''})">+ Lancer Dés</button>
+                    <button onclick="addTemplateFieldRow('', 'relation')">+ Relation</button>
+                    <button onclick="addTemplateFieldRow('', 'replica')">+ Répliques</button>
+                    <button onclick="addTemplateFieldRow('', 'sensoriel', {categories:'👁️ Visuel,👂 Sonore,👃 Odorat,🌡️ Ambiance'})">+ Sensoriel</button>
+                    <button onclick="addTemplateFieldRow('', 'reputation')">+ Réputation</button>
+                    <button onclick="addTemplateFieldRow('', 'clock')">+ Horloge</button>
+                    <button onclick="addTemplateFieldRow('', 'status')">+ États</button>
+                    <button onclick="addTemplateFieldRow('', 'combat')">+ Stats Combat</button>
+                    <button onclick="addTemplateFieldRow('', 'postit')">+ Post-it</button>
+                    <button onclick="addTemplateFieldRow('', 'media')">+ Médias</button>
+                    <button onclick="addTemplateFieldRow('', 'todo')">+ Objectifs</button>
+                    <button onclick="addTemplateFieldRow('', 'zoom')">+ Focus Zoom</button>
+                    <button onclick="addTemplateFieldRow('', 'atmosphere')">+ Atmosphère</button>
+                    <button onclick="addTemplateFieldRow('', 'ecosystem', {dice:'1d6'})">+ Rencontres Aléat.</button>
+                    <button onclick="addTemplateFieldRow('', 'rules')">+ Règles Env.</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="fullscreen-view" id="cardView">
+        <header id="cardViewHeader">
+            <button onclick="closeCardView()">✕ Fermer</button>
+            <h2 id="cardViewHeaderTitle" style="font-size:14px;">Visualisation Fiche</h2>
+            <div style="display:flex; gap:4px;">
+                <button onclick="exportSingleCardData()" style="font-size:11px;">Export JSON</button>
+                <button id="cardViewActionBtn" onclick="toggleCardEditMode()">Modifier</button>
+            </div>
+        </header>
+
+        <div class="form-body" id="cardDetailsContainer">
+            <div style="margin-bottom:8px; display:flex; gap:10px; align-items:center;" id="hideEmptyToggleArea">
+                <label style="font-size:12px; display:flex; align-items:center; gap:4px; font-weight:bold;">
+                    <input type="checkbox" id="hideEmptyFieldsCheck" onchange="toggleHideEmptyFields(this.checked)" style="width:auto;"> 
+                    👁️ Masquer les bulles vides non remplies
+                </label>
+            </div>
+
+            <div id="cardEditForm" style="display:none; flex-direction:column; gap:10px;">
+                <div class="form-group"><label>Nom de la Fiche :</label><input type="text" id="cardFormName"></div>
+                <div class="form-group"><label>Charger un Modèle (Écrase la structure actuelle) :</label><select id="cardFormTemplate" onchange="applyTemplateToCardForm()"></select></div>
+                <div class="form-group"><label>Couleur de contour :</label><input type="color" id="cardFormColor" value="#5d4037"></div>
+                <div class="form-group"><label>Tags additionnels (virgules) :</label><input type="text" id="cardFormTags" placeholder="pnj, boss, important"></div>
+                
+                <div class="form-group">
+                    <label>Illustrations de la fiche (multiples possibles) :</label>
+                    <input type="file" id="cardFormImgFile" accept="image/*" multiple onchange="handleImageFilesUpload(event)">
+                    <div class="gallery-container" id="cardFormImageThumbs"></div>
+                </div>
+                
+                <hr style="opacity:0.2; margin:5px 0;">
+                <div style="background:rgba(0,0,0,0.03); padding:8px; border-radius:6px; border:1px solid var(--border-color);">
+                    <span style="font-size:12px; font-weight:bold;">🛠️ Ajouter de nouvelles bulles personnalisées :</span>
+                    <div class="bubble-inserter-grid" style="margin-bottom:5px;">
+                        <button onclick="addDynamicFieldToForm('', 'text')">+ Texte Court</button>
+                        <button onclick="addDynamicFieldToForm('', 'textarea')">+ Texte Long</button>
+                        <button onclick="addDynamicFieldToForm('', 'table', {rows:2, cols:2, prefilled:[['',''],['','']]})">+ Tableau</button>
+                        <button onclick="addDynamicFieldToForm('', 'checkboxes', {count:4, prefix:'Case'})">+ Cases</button>
+                        <button onclick="addDynamicFieldToForm('', 'bulletlist')">+ Liste Puces</button>
+                        <button onclick="addDynamicFieldToForm('', 'counter', {max:20})">+ Compteur</button>
+                        <button onclick="addDynamicFieldToForm('', 'select', {options:'Option 1, Option 2'})">+ Déroulant</button>
+                        <button onclick="addDynamicFieldToForm('', 'dice', {formula:'1d20', label:'', mapping:''})">+ Lancer Dés</button>
+                        <button onclick="addDynamicFieldToForm('', 'relation')">+ Relation</button>
+                        <button onclick="addDynamicFieldToForm('', 'replica')">+ Répliques</button>
+                        <button onclick="addDynamicFieldToForm('', 'sensoriel', {categories:'👁️ Visuel,👂 Sonore,👃 Odorat,🌡️ Ambiance'})">+ Sensoriel</button>
+                        <button onclick="addDynamicFieldToForm('', 'reputation')">+ Réputation</button>
+                        <button onclick="addDynamicFieldToForm('', 'clock')">+ Horloge</button>
+                        <button onclick="addDynamicFieldToForm('', 'status')">+ États</button>
+                        <button onclick="addDynamicFieldToForm('', 'combat')">+ Stats Combat</button>
+                        <button onclick="addDynamicFieldToForm('', 'postit')">+ Post-it</button>
+                        <button onclick="addDynamicFieldToForm('', 'media')">+ Médias</button>
+                        <button onclick="addDynamicFieldToForm('', 'todo')">+ Objectifs</button>
+                        <button onclick="addDynamicFieldToForm('', 'zoom')">+ Focus Zoom</button>
+                        <button onclick="addDynamicFieldToForm('', 'atmosphere')">+ Atmosphère</button>
+                        <button onclick="addDynamicFieldToForm('', 'ecosystem', {dice:'1d6'})">+ Rencontres Aléat.</button>
+                        <button onclick="addDynamicFieldToForm('', 'rules')">+ Règles Env.</button>
+                    </div>
+                </div>
+
+                <div id="dynamicFieldsContainer" style="display:flex; flex-direction:column; gap:8px; margin-top:5px;"></div>
+                <button onclick="deleteActiveCard()" style="background:#d32f2f; color:#fff; border-color:#d32f2f; margin-top:15px;">🗑️ Supprimer cette Fiche</button>
+            </div>
+
+            <div id="cardConsultationView" style="display:block;">
+                <div class="gallery-container" id="cardConsultationImages"></div>
+                <div id="cardConsultationData" style="display:flex; flex-direction:column; gap:8px; margin-top: 15px;"></div>
+            </div>
+        </div>
+    </div>
+    
+    <div id="imageFullscreenViewer">
+        <button class="close-btn" onclick="closeFullscreenImage()">✕</button>
+        <button class="nav-btn prev" onclick="navigateFullscreenImage(-1)">❮</button>
+        <img id="fullscreenImage" src="">
+        <button class="nav-btn next" onclick="navigateFullscreenImage(1)">❯</button>
+    </div>
+
+    <script>
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('/sw.js').then(registration => {
+                    console.log('ServiceWorker registration successful with scope: ', registration.scope);
+                }, err => {
+                    console.log('ServiceWorker registration failed: ', err);
+                });
+            });
+        }
+    </script>
+    <script src="script.js"></script>
+</body>
+</html>
